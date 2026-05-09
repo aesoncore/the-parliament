@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>The Parliament — Game Master</title>
+<style>
+:root {
+  --bg: #080816; --bg2: #101028; --card: #181838;
+  --border: #282858; --text: #e4e4f0; --dim: #8888a8;
+  --gold: #d4af37; --gold-dim: #b8962e;
+  --green: #2ecc71; --red: #e74c3c; --blue: #3498db;
+  --radius: 14px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+.layout{display:grid;grid-template-columns:340px 1fr;grid-template-rows:auto 1fr;height:100vh}
+
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.logo{font-size:22px;font-weight:700;color:var(--gold)}
+.phase-info{display:flex;align-items:center;gap:14px}
+.badge{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:600}
+.badge-phase{background:var(--gold);color:#000}
+.badge-session{background:var(--card);color:var(--dim);border:1px solid var(--border)}
+
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);overflow-y:auto;padding:16px}
+.sidebar h3{font-size:13px;text-transform:uppercase;letter-spacing:2px;color:var(--dim);margin-bottom:12px}
+
+.player-row{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px;font-size:13px}
+.player-row .pr-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.player-row .pr-name{font-weight:700;font-size:15px}
+.player-row .pr-role{color:var(--gold);font-size:13px}
+.player-row .pr-interest{color:var(--dim);font-size:12px;margin-bottom:4px;line-height:1.4}
+.player-row .pr-stats{display:flex;gap:10px;font-size:12px;color:var(--dim)}
+.player-row .pr-stats b{color:var(--gold)}
+.player-row .pr-impact{font-size:12px;margin-top:4px}
+.impact-helps{color:var(--green)}
+.impact-hurts{color:var(--red)}
+.impact-neutral{color:var(--dim)}
+.pr-vote{font-size:12px;margin-top:2px}
+.pr-voted-yes{color:var(--green);font-weight:600}
+.pr-voted-no{color:var(--red);font-weight:600}
+.pr-ability{color:var(--red);font-size:11px}
+
+.main-area{overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.card h3{font-size:14px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+
+.controls{display:flex;gap:12px;flex-wrap:wrap}
+.btn{padding:14px 28px;border:none;border-radius:var(--radius);font-size:16px;font-weight:700;cursor:pointer;transition:all .15s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--gold);color:#000;font-size:18px}
+.btn-primary:hover{background:var(--gold-dim)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}
+.btn-disabled{background:var(--border);color:var(--dim);pointer-events:none}
+
+.bill-detail{line-height:1.6}
+.bill-detail h2{color:var(--gold);margin-bottom:8px;font-size:22px}
+.bill-detail p{color:var(--dim);margin-bottom:8px}
+.bill-detail .vtype{font-size:14px;color:var(--blue);font-weight:600}
+.bill-detail .votes{margin-top:8px}
+.bill-detail .vote-entry{display:inline-block;padding:2px 8px;margin:2px;border-radius:4px;font-size:12px;font-weight:600}
+.vote-yes{background:rgba(46,204,113,.15);color:var(--green)}
+.vote-no{background:rgba(231,76,60,.15);color:var(--red)}
+
+.deal-row{padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.deal-row:last-child{border:none}
+.deal-accepted{color:var(--green)}
+.deal-rejected{color:var(--red)}
+
+.crisis-info{border-left:3px solid var(--red)}
+.crisis-info h3{color:var(--red)}
+.crisis-info .rule-id{font-size:12px;color:var(--dim);margin-top:4px}
+
+.loading{display:flex;align-items:center;gap:12px;justify-content:center;padding:32px}
+.spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.log{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;max-height:200px;overflow-y:auto;font-size:12px;color:var(--dim);font-family:'SF Mono',Menlo,monospace}
+.log-entry{padding:2px 0;border-bottom:1px solid rgba(40,40,88,.3)}
+.log-entry:last-child{border:none}
+.log-entry.action{color:var(--blue)}
+.log-entry.error{color:var(--red)}
+
+.hidden{display:none!important}
+
+.toggle-wrap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+.toggle{position:relative;width:44px;height:24px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle .slider{position:absolute;inset:0;background:var(--border);border-radius:12px;cursor:pointer;transition:.2s}
+.toggle .slider::before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:var(--text);border-radius:50%;transition:.2s}
+.toggle input:checked+.slider{background:var(--gold)}
+.toggle input:checked+.slider::before{transform:translateX(20px)}
+
+.private-mode .secret{filter:blur(6px);user-select:none;pointer-events:none;transition:filter .2s}
+.private-mode .secret:hover{filter:blur(6px)}
+</style>
+</head>
+<body>
+<div class="layout">
+  <header>
+    <div class="logo">GM CONSOLE</div>
+    <div style="display:flex;align-items:center;gap:20px">
+      <div class="toggle-wrap">
+        <label class="toggle">
+          <input type="checkbox" id="privacyToggle" onchange="togglePrivacy()">
+          <span class="slider"></span>
+        </label>
+        <span>Скрыть секреты</span>
+      </div>
+      <div class="phase-info">
+        <span id="sessionBadge" class="badge badge-session"></span>
+        <span id="phaseBadge" class="badge badge-phase"></span>
+      </div>
+    </div>
+  </header>
+
+  <div class="sidebar" id="sidebar">
+    <h3>Игроки (<span id="playerCount">0</span>) · 6–10</h3>
+    <div id="playerList"></div>
+  </div>
+
+  <div class="main-area" id="mainArea">
+    <div class="card">
+      <h3>Управление</h3>
+      <div class="controls" id="controlButtons"></div>
+    </div>
+    <div id="billSection"></div>
+    <div id="dealsSection"></div>
+    <div id="crisisSection"></div>
+    <div class="card">
+      <h3>Favor — журнал передач (только GM)</h3>
+      <div class="log" id="favorLog" style="max-height:160px;margin-bottom:16px"><div class="log-entry">Пока нет передач</div></div>
+      <h3>Журнал</h3>
+      <div class="log" id="eventLog"><div class="log-entry">Ожидание подключения…</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let state = {};
+let ws;
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws?type=master`);
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    handleMessage(msg);
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onerror = () => {};
+}
+
+function handleMessage(msg) {
+  if (msg.type === 'state_update') {
+    state = msg.data;
+    render();
+  } else if (msg.type === 'role_action') {
+    addLog(`[${msg.data.action}] ${msg.data.player}${msg.data.target ? ' → ' + msg.data.target : ''}`, 'action');
+  } else if (msg.type === 'vote_result') {
+    const r = msg.data;
+    if (r.skipped) addLog(`Билль #${r.bill_index + 1} заблокирован`, 'action');
+    else addLog(`Билль "${r.bill_title}": ${r.passed ? 'ПРИНЯТ' : 'ПРОВАЛЕН'} (${r.yes_votes}:${r.no_votes})`);
+  } else if (msg.type === 'crisis_event') {
+    addLog(`Кризис: ${msg.data.rule_id}`, 'action');
+  } else if (msg.type === 'error') {
+    addLog(msg.data.error || msg.data.message || 'Ошибка', 'error');
+  } else if (msg.type === 'loading') {
+    addLog(msg.data.message);
+  }
+}
+
+function send(type, data = {}) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, data }));
+}
+
+function render() {
+  const phase = state.phase;
+
+  $('phaseBadge').textContent = state.phase_label || phase;
+  $('sessionBadge').textContent = phase !== 'lobby' && phase !== 'finished'
+    ? `Сессия ${state.session} · Билль ${(state.bill?.index ?? 0) + 1}/6` : '';
+  $('playerCount').textContent = state.player_count ?? (state.players || []).length;
+
+  renderPlayers();
+  renderControls();
+  renderBill();
+  renderDeals();
+  renderCrisis();
+  renderFavorLog();
+}
+
+function renderPlayers() {
+  const bill = state.bill;
+  $('playerList').innerHTML = (state.players || []).map(p => {
+    let impactHtml = '';
+    if (bill && bill.impacts) {
+      const imp = bill.impacts[p.name] || 'neutral';
+      const labels = { helps: '▲ ПОМОГАЕТ', hurts: '▼ ВРЕДИТ', neutral: '— НЕЙТРАЛЬНО' };
+      impactHtml = `<div class="pr-impact impact-${imp} secret">${labels[imp]}</div>`;
+    }
+    let voteHtml = '';
+    if (bill && bill.votes && bill.votes[p.name]) {
+      const v = bill.votes[p.name];
+      voteHtml = `<div class="pr-vote ${v === 'yes' ? 'pr-voted-yes' : 'pr-voted-no'} secret">Голос: ${v === 'yes' ? 'ЗА' : 'ПРОТИВ'}</div>`;
+    }
+    return `<div class="player-row">
+      <div class="pr-top">
+        <span class="pr-name">${p.name}</span>
+        <span class="pr-role">${state.phase === 'lobby' ? '' : p.role_label}</span>
+      </div>
+      <div class="pr-interest secret">${p.interest || '—'}</div>
+      <div class="pr-stats">
+        <span>Очки: <b>${p.score}</b></span>
+        <span>🪙 <b>${p.tokens}</b></span>
+        <span>Мятеж: ${p.rebellious_votes || 0}</span>
+        ${p.ability_used ? '<span class="pr-ability">✗ способность</span>' : ''}
+      </div>
+      ${impactHtml}${voteHtml}
+    </div>`;
+  }).join('');
+}
+
+function renderControls() {
+  const phase = state.phase;
+  let html = '';
+
+  if (phase === 'lobby') {
+    const count = state.player_count ?? (state.players || []).length;
+    const minP = state.min_players ?? 6;
+    const maxP = state.max_players ?? 10;
+    const can = state.can_start_game ?? (count >= minP && count <= maxP);
+    const disabled = can ? '' : ' btn-disabled';
+    html = `<button class="btn btn-primary${disabled}" onclick="send('start_game')">Начать игру (${count}, нужно ${minP}–${maxP})</button>`;
+  } else if (phase === 'finished') {
+    html = `<button class="btn btn-danger" onclick="send('reset_game')">Новая игра</button>`;
+  } else if (phase === 'setup') {
+    html = `<div class="loading"><div class="spinner"></div><span>Генерация контента…</span></div>`;
+  } else {
+    const phaseLabels = {
+      bill_reveal: 'Переговоры →',
+      negotiation: 'Дебаты →',
+      debate: 'Голосование →',
+      voting: 'Завершить голосование →',
+      result: 'Далее →',
+      break: 'Далее →',
+      crisis: 'Далее →',
+      reveal: 'Завершить игру',
+    };
+    const label = phaseLabels[phase] || 'Далее →';
+    html = `<button class="btn btn-primary" onclick="send('advance_phase')">${label}</button>`;
+    if (phase === 'voting') {
+      const b = state.bill;
+      if (b) html += `<span style="color:var(--dim);font-size:14px;align-self:center">Голосов: ${b.votes_in || 0}/${b.total_voters || ''}</span>`;
+    }
+  }
+
+  $('controlButtons').innerHTML = html;
+}
+
+function renderBill() {
+  const b = state.bill;
+  if (!b) { $('billSection').innerHTML = ''; return; }
+
+  const impactRows = b.impacts
+    ? Object.entries(b.impacts).map(([n, i]) => {
+        const cls = `impact-${i}`;
+        return `<span class="${cls}" style="margin-right:12px">${n}: ${i}</span>`;
+      }).join('')
+    : '';
+
+  const voteEntries = b.votes
+    ? Object.entries(b.votes).map(([n, v]) =>
+        `<span class="bill-detail vote-entry ${v === 'yes' ? 'vote-yes' : 'vote-no'}">${n}: ${v === 'yes' ? 'ЗА' : 'ПРОТИВ'}</span>`
+      ).join('')
+    : '';
+
+  const resultStr = b.passed === true ? '<span style="color:var(--green);font-weight:700">ПРИНЯТ</span>'
+    : b.passed === false ? '<span style="color:var(--red);font-weight:700">ПРОВАЛЕН</span>'
+    : b.skipped ? '<span style="color:var(--dim);font-weight:700">ПРОПУЩЕН</span>'
+    : '';
+
+  $('billSection').innerHTML = `<div class="card bill-detail">
+    <h3>Текущий законопроект</h3>
+    <h2>${b.title}</h2>
+    <p>${b.text}</p>
+    <div class="vtype secret">Тип голосования: ${b.vote_type === 'public' ? 'Открытое' : b.vote_type === 'anonymous' ? 'Тайное' : '—'}</div>
+    <div style="margin-top:8px;font-size:13px" class="secret">${impactRows}</div>
+    ${voteEntries ? `<div class="votes secret" style="margin-top:8px">${voteEntries}</div>` : ''}
+    ${resultStr ? `<div style="margin-top:12px;font-size:18px">${resultStr}</div>` : ''}
+  </div>`;
+}
+
+function renderDeals() {
+  const deals = state.deals || [];
+  const pending = state.pending_deal;
+  if (!deals.length && !pending) { $('dealsSection').innerHTML = ''; return; }
+
+  let rows = deals.map(d => {
+    const status = d.accepted
+      ? `<span class="deal-accepted">принята${d.fulfilled === true ? ' ✓' : d.fulfilled === false ? ' ✗ нарушена' : ''}</span>`
+      : `<span class="deal-rejected">отклонена</span>`;
+    return `<div class="deal-row">Билль #${d.bill_index + 1}: ${d.proposer} → Оппозиция · ${status}</div>`;
+  }).join('');
+
+  if (pending) {
+    rows += `<div class="deal-row" style="color:var(--gold)">⏳ Ожидание ответа: ${pending.proposer} → Оппозиция (Билль #${pending.bill_index + 1})</div>`;
+  }
+
+  $('dealsSection').innerHTML = `<div class="card"><h3>Сделки</h3>${rows}</div>`;
+}
+
+function renderFavorLog() {
+  const el = $('favorLog');
+  if (!el) return;
+  const txs = state.favor_transactions || [];
+  if (!txs.length) {
+    el.innerHTML = '<div class="log-entry">Пока нет передач</div>';
+    return;
+  }
+  el.innerHTML = txs.slice().reverse().map(t =>
+    `<div class="log-entry">${t.timestamp || ''}: ${t.from_name} → ${t.to_name} · 🪙${t.amount} (билль #${(t.bill_index ?? 0) + 1})</div>`
+  ).join('');
+}
+
+function renderCrisis() {
+  const c = state.crisis;
+  if (!c) { $('crisisSection').innerHTML = ''; return; }
+  $('crisisSection').innerHTML = `<div class="card crisis-info">
+    <h3>⚡ Кризис</h3>
+    <p>${c.narrative}</p>
+    <p style="color:var(--gold);margin-top:8px;font-weight:600">${c.rule}</p>
+    <p class="rule-id">rule_id: ${c.rule_id}</p>
+  </div>`;
+}
+
+function addLog(text, cls = '') {
+  const log = $('eventLog');
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${cls}`;
+  entry.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+}
+
+function togglePrivacy() {
+  const on = $('privacyToggle').checked;
+  document.querySelector('.layout').classList.toggle('private-mode', on);
+  localStorage.setItem('gm_privacy', on ? '1' : '0');
+}
+
+(function restorePrivacy() {
+  const saved = localStorage.getItem('gm_privacy');
+  if (saved === '1') {
+    $('privacyToggle').checked = true;
+    document.querySelector('.layout').classList.add('private-mode');
+  }
+})();
+
+connect();
+</script>
+</body>
+</html>

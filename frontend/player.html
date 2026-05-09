@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>The Parliament — Игрок</title>
+<style>
+:root {
+  --bg: #080816; --bg2: #101028; --card: #181838;
+  --border: #282858; --text: #e4e4f0; --dim: #8888a8;
+  --gold: #d4af37; --gold-dim: #b8962e;
+  --green: #2ecc71; --red: #e74c3c; --blue: #3498db;
+  --radius: 14px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;display:flex;flex-direction:column}
+
+.join-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;padding:32px;text-align:center}
+.join-screen h1{font-size:32px;color:var(--gold);margin-bottom:8px}
+.join-screen .sub{color:var(--dim);margin-bottom:32px;font-size:15px}
+.join-screen input{width:100%;max-width:300px;padding:14px 18px;border:2px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--text);font-size:18px;text-align:center;outline:none;transition:border-color .2s}
+.join-screen input:focus{border-color:var(--gold)}
+.join-screen button{margin-top:16px;width:100%;max-width:300px;padding:14px;border:none;border-radius:var(--radius);background:var(--gold);color:#000;font-size:18px;font-weight:700;cursor:pointer;transition:background .2s}
+.join-screen button:active{background:var(--gold-dim)}
+.join-screen .error{color:var(--red);margin-top:12px;font-size:14px}
+
+.game-screen{display:flex;flex-direction:column;flex:1;overflow:hidden}
+.top-bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0}
+.identity{display:flex;align-items:center;gap:10px}
+.identity .name{font-weight:700;font-size:16px}
+.identity .role{font-size:13px;color:var(--gold)}
+.stats{display:flex;gap:12px;font-size:13px;color:var(--dim)}
+.stats span{display:flex;align-items:center;gap:4px}
+.stat-val{color:var(--gold);font-weight:700}
+
+.content{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.card h3{font-size:15px;color:var(--dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;font-weight:600}
+.card p{font-size:15px;line-height:1.5}
+
+.interest-card{border-left:3px solid var(--gold)}
+.interest-card .interest-text{color:var(--gold);font-weight:600}
+
+.impact-badge{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:16px;font-weight:700;margin-top:8px}
+.impact-badge.helps{background:rgba(46,204,113,.15);color:var(--green)}
+.impact-badge.hurts{background:rgba(231,76,60,.15);color:var(--red)}
+.impact-badge.neutral{background:rgba(136,136,168,.12);color:var(--dim)}
+
+.journalist-card{border-left:3px solid var(--blue)}
+.journalist-card .target-interest{color:var(--blue);font-style:italic}
+
+.timer-display{text-align:center;font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;padding:8px;letter-spacing:1px}
+.timer-display.warning{color:var(--red);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+.phase-label{text-align:center;font-size:18px;color:var(--gold);font-weight:600}
+
+.actions{flex-shrink:0;padding:16px;border-top:1px solid var(--border);background:var(--bg2);display:flex;flex-direction:column;gap:10px}
+.btn{width:100%;padding:16px;border:none;border-radius:var(--radius);font-size:18px;font-weight:700;cursor:pointer;transition:all .15s;text-align:center}
+.btn:active{transform:scale(.97)}
+.btn-yes{background:var(--green);color:#fff}
+.btn-no{background:var(--red);color:#fff}
+.btn-ability{background:var(--blue);color:#fff}
+.btn-deal{background:var(--gold);color:#000}
+.btn-disabled{background:var(--border);color:var(--dim);pointer-events:none}
+.btn-row{display:flex;gap:10px}
+.btn-row .btn{flex:1}
+
+.deal-prompt{background:rgba(212,175,55,.1);border:1px solid var(--gold);border-radius:var(--radius);padding:16px;text-align:center}
+.deal-prompt p{margin-bottom:12px;font-size:15px}
+
+.result-card .outcome{font-size:28px;font-weight:800;margin-bottom:8px}
+.result-card .outcome.passed{color:var(--green)}
+.result-card .outcome.failed{color:var(--red)}
+.result-card .outcome.skipped{color:var(--dim)}
+
+.vote-detail{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.vote-chip{padding:3px 10px;border-radius:5px;font-size:12px;font-weight:600}
+.vote-chip.yes{background:rgba(46,204,113,.2);color:var(--green)}
+.vote-chip.no{background:rgba(231,76,60,.2);color:var(--red)}
+.vote-chip.hidden{background:rgba(136,136,168,.12);color:var(--dim)}
+
+.voted-badge{text-align:center;font-size:18px;color:var(--dim);padding:16px}
+
+.crisis-banner{background:linear-gradient(135deg,#2a0a0a,#1a0828);border:2px solid var(--red);border-radius:var(--radius);padding:16px;text-align:center}
+.crisis-banner h3{color:var(--red);margin-bottom:8px}
+.crisis-banner .rule{color:var(--gold);font-weight:600;margin-top:8px;font-size:14px}
+
+.reveal-card{text-align:center}
+.reveal-card .winner{font-size:24px;color:var(--gold);font-weight:800;margin-bottom:16px}
+.reveal-item{padding:10px 0;border-bottom:1px solid var(--border)}
+.reveal-item:last-child{border:none}
+.reveal-item .ri-name{font-weight:700}
+.reveal-item .ri-interest{color:var(--gold);font-size:13px}
+.reveal-item .ri-phrase{font-style:italic;font-size:13px;color:var(--dim);margin-top:4px}
+
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:16px}
+.spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading p{color:var(--dim);font-size:15px}
+
+.target-select{margin-top:12px}
+.target-select select{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);font-size:16px}
+
+.hidden{display:none!important}
+.scoreboard-mini{margin-top:4px}
+.scoreboard-mini .row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px;color:var(--dim)}
+.scoreboard-mini .row .pts{color:var(--gold);font-weight:700}
+.scoreboard-mini .row.me{color:var(--text);font-weight:600}
+
+.role-desc-card{border-left:3px solid var(--gold)}
+.role-desc-card h3{margin-bottom:10px}
+.role-desc-body{font-size:14px;line-height:1.55;color:var(--text)}
+.role-desc-body p{margin-bottom:10px}
+.role-desc-body p:last-child{margin-bottom:0}
+.role-desc-body em{color:var(--dim);font-style:normal;font-weight:600}
+</style>
+</head>
+<body>
+
+<div id="joinScreen" class="join-screen">
+  <h1>THE PARLIAMENT</h1>
+  <p class="sub">Введите своё имя для входа в игру</p>
+  <input id="nameInput" type="text" placeholder="Ваше имя" maxlength="20" autocomplete="off">
+  <button onclick="joinGame()">Войти</button>
+  <div id="joinError" class="error hidden"></div>
+</div>
+
+<div id="gameScreen" class="game-screen hidden">
+  <div class="top-bar">
+    <div class="identity">
+      <span class="name" id="playerName"></span>
+      <span class="role" id="playerRole"></span>
+    </div>
+    <div class="stats">
+      <span>Очки: <b class="stat-val" id="playerScore">0</b></span>
+      <span id="tokenStat">🪙 <b class="stat-val" id="playerTokens">0</b></span>
+    </div>
+  </div>
+  <div class="content" id="content"></div>
+  <div class="actions" id="actions"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let state = {};
+let ws;
+let myName = '';
+let joined = false;
+let timerInterval = null;
+let timerEnd = 0;
+
+const nameFromUrl = new URLSearchParams(location.search).get('name');
+if (nameFromUrl) {
+  $('nameInput').value = nameFromUrl;
+}
+
+function escHtml(s) {
+  if (s == null || s === '') return '';
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** Тексты из game_design.md (раздел «Роли») */
+const ROLE_HELP_HTML = {
+  speaker: `<p>Контролирует порядок дебатов.</p><p><em>Раз в игру:</em> может вдвое сократить время выступления одного игрока.</p>`,
+  journalist: `<p>С самого начала знает тайный интерес одного другого игрока — приложение назначает случайно.</p><p><em>Раз в игру:</em> публично раскрывает этот интерес. Цель теряет 1 очко. Настоящая ценность — угроза: «Голосуй со мной, или я публикую».</p>`,
+  lobbyist: `<p>Начинает с 6 Favor-токенами вместо 3. Пассивный бонус — больше валюты для сделок.</p>`,
+  investigator: `<p><em>Раз в игру:</em> заставляет одного игрока публично объявить свой голос до начала фазы голосования.</p>`,
+  independent: `<p>Не может принимать и отдавать Favor-токены совсем. Не участвует в экономике токенов.</p><p>Зато: +2 очка каждый раз, когда голосует против победившего большинства.</p><p>Бонус: если проголосовал против большинства 3 и более раз за игру — дополнительно +3 очка в конце.</p>`,
+  revisionist: `<p>Голосует наравне со всеми.</p><p><em>Раз в игру:</em> после объявления результата голосования может объявить повторное голосование — оно проводится немедленно, но с противоположным типом (было публичное → анонимное, было анонимное → публичное). Результат повторного голосования окончательный. Если результат изменился — Ревизионист получает +2 очка.</p>`,
+  opposition: `<p>+2 очка за каждый законопроект, который провален.</p><p><strong>Механика переключения:</strong> любой игрок может во время фазы Переговоров официально предложить Оппозиционеру 2 Favor-токена через приложение в обмен на голос «за» по текущему законопроекту. Оппозиционер принимает или отклоняет предложение в приложении.</p><p>Если сделка принята и зафиксирована приложением — голос Оппозиционера по этому законопроекту всегда публичен, независимо от объявленного типа голосования. Приложение отображает его голос отдельно после результата.</p><p>Если Оппозиционер принял сделку и проголосовал «против» — теряет 3 очка.</p>`,
+  fixer: `<p><em>Раз в игру,</em> во время фазы Переговоров: может заблокировать текущий законопроект от голосования — отправить его «на доработку». Законопроект пропускается, игра переходит к следующему. Пропущенный законопроект не считается ни принятым, ни отклонённым — очки за него не начисляются никому.</p>`,
+  plain: `<p><em>(только при 9–10 игроках)</em></p><p>Нет специальной способности. Начинает с 4 Favor-токенами вместо 3 — небольшая компенсация за отсутствие способности.</p>`,
+};
+
+function renderRoleDescriptionCard() {
+  const role = state.role;
+  if (!role || state.phase === 'lobby') return '';
+  const body = ROLE_HELP_HTML[role];
+  if (!body) return '';
+  const title = state.role_label ? escHtml(state.role_label) : 'Ваша роль';
+  return `<div class="card role-desc-card"><h3>${title}</h3><div class="role-desc-body">${body}</div></div>`;
+}
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  let url = `${proto}://${location.host}/ws?type=player`;
+  if (myName) url += `&name=${encodeURIComponent(myName)}`;
+  ws = new WebSocket(url);
+  ws.onopen = () => {};
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    handleMessage(msg);
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onerror = () => {};
+}
+
+function handleMessage(msg) {
+  if (msg.type === 'join_result') {
+    if (msg.data.success) {
+      myName = msg.data.name;
+      joined = true;
+      $('joinScreen').classList.add('hidden');
+      $('gameScreen').classList.remove('hidden');
+    } else if (msg.data.message !== 'reconnected') {
+      const err = $('joinError');
+      err.textContent = msg.data.message;
+      err.classList.remove('hidden');
+    }
+  } else if (msg.type === 'state_update') {
+    state = msg.data;
+    if (state.name) { myName = state.name; joined = true; }
+    if (joined) {
+      $('joinScreen').classList.add('hidden');
+      $('gameScreen').classList.remove('hidden');
+      render();
+    }
+  } else if (msg.type === 'timer_start') {
+    startTimer(msg.data.seconds);
+  } else if (msg.type === 'loading') {
+    showLoading(msg.data.message);
+  } else if (msg.type === 'error') {
+    alert(msg.data.error || msg.data.message || 'Ошибка');
+  } else if (msg.type === 'favor_received') {
+    const d = msg.data || {};
+    alert(`Вам тайно передали ${d.amount} Favor-ток. от игрока «${d.from}».`);
+  }
+}
+
+function joinGame() {
+  const name = $('nameInput').value.trim();
+  if (!name) return;
+  myName = name;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    send('join', { name });
+  } else {
+    connect();
+  }
+}
+
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') joinGame(); });
+
+function send(type, data = {}) {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type, data }));
+  }
+}
+
+function render() {
+  const inLobby = state.phase === 'lobby' || state.phase === 'setup';
+  $('playerName').textContent = state.name || myName;
+  $('playerRole').textContent = inLobby ? '' : (state.role_label || '');
+  $('playerScore').textContent = state.score ?? 0;
+  $('playerTokens').textContent = state.tokens ?? 0;
+  $('tokenStat').classList.toggle('hidden', state.role === 'independent');
+
+  const content = $('content');
+  const actions = $('actions');
+  const phase = state.phase;
+  const acts = state.actions || [];
+
+  let html = '';
+  let actHtml = '';
+
+  if (phase === 'lobby') {
+    html = renderLobby();
+  } else if (phase === 'setup') {
+    html = renderRoleDescriptionCard() + '<div class="loading"><div class="spinner"></div><p>Подготовка игры…</p></div>';
+  } else {
+    html += renderRoleDescriptionCard();
+    html += renderInterestCard();
+    if (state.journalist_info) html += renderJournalistCard();
+
+    if (phase === 'bill_reveal' || phase === 'negotiation' || phase === 'debate') {
+      html += renderBillCard();
+      html += renderTimerCard();
+    } else if (phase === 'voting') {
+      html += renderVotingCard();
+    } else if (phase === 'result') {
+      html += renderResultCard();
+    } else if (phase === 'break') {
+      html += renderTimerCard();
+    } else if (phase === 'crisis') {
+      html += renderCrisisCard();
+    } else if (phase === 'reveal' || phase === 'finished') {
+      html += renderRevealCard();
+    }
+
+    if (state.crisis && phase !== 'crisis') {
+      html += `<div class="card" style="border-left:3px solid var(--red)">
+        <p style="color:var(--red);font-size:13px;font-weight:600">⚠ ${state.crisis.rule}</p>
+      </div>`;
+    }
+
+    html += renderMiniScoreboard();
+  }
+
+  actHtml = renderActions(acts);
+  content.innerHTML = html;
+  actions.innerHTML = actHtml;
+  actions.classList.toggle('hidden', !actHtml);
+}
+
+function renderLobby() {
+  const list = (state.players || []).map(p => `<div>${p.name}</div>`).join('');
+  const minP = state.min_players ?? 6;
+  const maxP = state.max_players ?? 10;
+  return `<div class="loading">
+    <p style="font-size:18px;color:var(--gold)">Ожидание игроков</p>
+    <p style="color:var(--dim)">${(state.players || []).length} / ${minP}–${maxP}</p>
+    <div style="margin-top:12px">${list}</div>
+  </div>`;
+}
+
+function renderInterestCard() {
+  if (!state.interest) return '';
+  return `<div class="card interest-card">
+    <h3>Ваш тайный интерес</h3>
+    <p class="interest-text">${state.interest}</p>
+  </div>`;
+}
+
+function renderJournalistCard() {
+  const j = state.journalist_info;
+  if (!j) return '';
+  return `<div class="card journalist-card">
+    <h3>📰 Досье</h3>
+    <p>Вы знаете интерес <b>${j.target}</b>:</p>
+    <p class="target-interest">${j.known_interest}</p>
+  </div>`;
+}
+
+function renderBillCard() {
+  const b = state.bill;
+  if (!b) return '';
+  const impactLabel = {helps: 'ПОМОГАЕТ', hurts: 'ВРЕДИТ', neutral: 'НЕ ВЛИЯЕТ'};
+  const impactClass = b.impact || 'neutral';
+  return `<div class="card">
+    <h3>${b.title}</h3>
+    <p>${b.text}</p>
+    <div class="impact-badge ${impactClass}">${impactLabel[impactClass] || 'НЕ ВЛИЯЕТ'}</div>
+  </div>`;
+}
+
+function renderVotingCard() {
+  const b = state.bill;
+  if (!b) return '';
+  const impactLabel = {helps: 'ПОМОГАЕТ', hurts: 'ВРЕДИТ', neutral: 'НЕ ВЛИЯЕТ'};
+  const vtypeLabel = b.vote_type === 'public' ? 'ОТКРЫТОЕ' : 'ТАЙНОЕ';
+  let extra = '';
+  if (b.my_vote) {
+    extra = `<div class="voted-badge">Вы проголосовали: <b>${b.my_vote === 'yes' ? 'ЗА' : 'ПРОТИВ'}</b><br><span style="font-size:14px;color:var(--dim)">Голосов: ${b.votes_in}/${b.total_voters}</span></div>`;
+  } else {
+    extra = `<p style="text-align:center;color:var(--dim);margin-top:12px">Голосов: ${b.votes_in}/${b.total_voters}</p>`;
+  }
+  return `<div class="card">
+    <h3>${b.title}</h3>
+    <p>${b.text}</p>
+    <div class="impact-badge ${b.impact || 'neutral'}">${impactLabel[b.impact] || 'НЕ ВЛИЯЕТ'}</div>
+    <p style="margin-top:12px;font-size:14px;color:var(--blue);font-weight:600">${vtypeLabel} ГОЛОСОВАНИЕ</p>
+    ${extra}
+  </div>`;
+}
+
+function renderResultCard() {
+  const b = state.bill;
+  if (!b) return '';
+  if (b.skipped) {
+    return `<div class="card result-card">
+      <div class="outcome skipped">ЗАБЛОКИРОВАН</div>
+      <p style="color:var(--dim)">Законопроект отправлен на доработку</p>
+    </div>`;
+  }
+  const cls = b.passed ? 'passed' : 'failed';
+  const label = b.passed ? 'ПРИНЯТ' : 'ПРОВАЛЕН';
+  const display = b.vote_display || {};
+  const chips = Object.entries(display).map(([n, v]) => {
+    const c = v === 'yes' ? 'yes' : v === 'no' ? 'no' : 'hidden';
+    const t = v === 'yes' ? 'ЗА' : v === 'no' ? 'ПРОТИВ' : '?';
+    return `<span class="vote-chip ${c}">${n}: ${t}</span>`;
+  }).join('');
+  return `<div class="card result-card">
+    <h3>${b.title}</h3>
+    <div class="outcome ${cls}">${label}</div>
+    <p style="color:var(--dim)">ЗА: ${b.yes_votes || 0} · ПРОТИВ: ${b.no_votes || 0}</p>
+    <div class="vote-detail">${chips}</div>
+  </div>`;
+}
+
+function renderTimerCard() {
+  let slotLine = '';
+  if (state.phase === 'debate' && state.debate_slot_seconds) {
+    const cut = state.debate_halve_target === (state.name || myName);
+    slotLine = `<p style="text-align:center;color:var(--dim);font-size:14px;margin:8px 0 0">Ваш слот выступления: <b>${state.debate_slot_seconds} сек</b>${cut ? ' <span style="color:var(--red)">(сокращено Спикером)</span>' : ''}</p>`;
+  }
+  return `<div class="phase-label">${state.phase_label || ''}</div>
+    ${slotLine}
+    <div class="timer-display" id="timerDisplay">${formatTime(state.timer_seconds || 0)}</div>`;
+}
+
+function renderCrisisCard() {
+  const c = state.crisis;
+  if (!c) return '<div class="loading"><div class="spinner"></div><p>Генерация кризиса…</p></div>';
+  return `<div class="crisis-banner">
+    <h3>⚡ КРИЗИСНОЕ СОБЫТИЕ</h3>
+    <p>${c.narrative}</p>
+    <div class="rule">${c.rule}</div>
+  </div>`;
+}
+
+function renderRevealCard() {
+  const r = state.reveal;
+  if (!r) return '<div class="loading"><div class="spinner"></div><p>Генерация раскрытия…</p></div>';
+  const items = (state.players || []).map(p => {
+    const interest = r.interests?.[p.name] || '';
+    const phrase = r.summaries?.[p.name] || '';
+    return `<div class="reveal-item">
+      <span class="ri-name">${p.name}</span> <span style="color:var(--dim)">${p.role_label} · ${p.score}⭐</span>
+      <div class="ri-interest">${interest}</div>
+      ${phrase ? `<div class="ri-phrase">${phrase}</div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="card reveal-card">
+    ${r.winner ? `<div class="winner">🏆 ${r.winner}</div>` : ''}
+    ${items}
+  </div>`;
+}
+
+function renderMiniScoreboard() {
+  if (!state.players || state.players.length === 0) return '';
+  const sorted = [...state.players].sort((a, b) => b.score - a.score);
+  const rows = sorted.map(p => {
+    const me = p.name === myName ? ' me' : '';
+    return `<div class="row${me}"><span>${p.name}</span><span class="pts">${p.score}</span></div>`;
+  }).join('');
+  return `<div class="card"><h3>Счёт</h3><div class="scoreboard-mini">${rows}</div></div>`;
+}
+
+function renderActions(acts) {
+  let html = '';
+
+  if (acts.includes('vote') && state.bill && !state.bill.my_vote) {
+    html += `<div class="btn-row">
+      <button class="btn btn-yes" onclick="send('submit_vote',{vote:'yes'})">ЗА</button>
+      <button class="btn btn-no" onclick="send('submit_vote',{vote:'no'})">ПРОТИВ</button>
+    </div>`;
+  }
+
+  if (acts.includes('use_ability')) {
+    const role = state.role;
+    const needsTarget = ['investigator', 'speaker'].includes(role);
+    if (needsTarget) {
+      const options = (state.players || []).filter(p => p.name !== myName)
+        .map(p => `<option value="${p.name}">${p.name} (${p.role_label})</option>`).join('');
+      html += `<div class="target-select">
+        <select id="abilityTarget"><option value="">Выберите цель…</option>${options}</select>
+      </div>`;
+      html += `<button class="btn btn-ability" onclick="useAbility()">Использовать способность</button>`;
+    } else {
+      const labels = {
+        journalist: '📰 Раскрыть интерес цели',
+        fixer: '🤝 Заблокировать законопроект',
+        revisionist: '⚖️ Потребовать повторное голосование',
+      };
+      html += `<button class="btn btn-ability" onclick="useAbility()">${labels[role] || 'Использовать способность'}</button>`;
+    }
+  }
+
+  if (acts.includes('transfer_tokens')) {
+    const others = (state.players || []).filter(p => p.name !== myName)
+      .map(p => `<option value="${p.name}">${p.name} (${p.role_label})</option>`).join('');
+    html += `<div class="card" style="padding:12px">
+      <h3 style="margin-bottom:8px">Передать токены</h3>
+      <select id="transferTarget" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);font-size:15px;margin-bottom:8px">
+        <option value="">Кому…</option>${others}
+      </select>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="btn" style="width:40px;padding:8px;background:var(--border);color:var(--text)" onclick="changeTransferAmt(-1)">−</button>
+        <span style="font-size:20px;font-weight:700;min-width:30px;text-align:center" id="transferAmt">1</span>
+        <button class="btn" style="width:40px;padding:8px;background:var(--border);color:var(--text)" onclick="changeTransferAmt(1)">+</button>
+        <button class="btn btn-deal" style="flex:1" onclick="transferTokens()">Передать 🪙</button>
+      </div>
+    </div>`;
+  }
+
+  if (acts.includes('propose_deal')) {
+    html += `<button class="btn btn-deal" onclick="send('propose_deal',{})">💰 Предложить сделку Оппозиционеру</button>`;
+  }
+
+  if (acts.includes('respond_deal') && state.pending_deal) {
+    html += `<div class="deal-prompt">
+      <p><b>${state.pending_deal.proposer}</b> предлагает вам сделку: 2 токена за голос «ЗА»</p>
+      <div class="btn-row">
+        <button class="btn btn-yes" onclick="send('respond_deal',{accepted:true})">Принять</button>
+        <button class="btn btn-no" onclick="send('respond_deal',{accepted:false})">Отклонить</button>
+      </div>
+    </div>`;
+  }
+
+  return html;
+}
+
+function changeTransferAmt(delta) {
+  const el = document.getElementById('transferAmt');
+  if (!el) return;
+  const cur = parseInt(el.textContent) || 1;
+  const maxT = Math.max(1, state.tokens || 0);
+  const next = Math.max(1, Math.min(cur + delta, maxT));
+  el.textContent = next;
+}
+
+function transferTokens() {
+  const target = document.getElementById('transferTarget');
+  const amtEl = document.getElementById('transferAmt');
+  if (!target || !target.value) { alert('Выберите получателя'); return; }
+  const amount = parseInt(amtEl?.textContent) || 1;
+  send('transfer_tokens', { receiver: target.value, amount });
+}
+
+function useAbility() {
+  const sel = document.getElementById('abilityTarget');
+  const target = sel ? sel.value : null;
+  if (['investigator', 'speaker'].includes(state.role) && !target) {
+    alert('Выберите цель');
+    return;
+  }
+  send('use_ability', { target });
+}
+
+function showLoading(msg) {
+  $('content').innerHTML = `<div class="loading"><div class="spinner"></div><p>${msg}</p></div>`;
+  $('actions').innerHTML = '';
+  $('actions').classList.add('hidden');
+}
+
+function startTimer(seconds) {
+  if (timerInterval) clearInterval(timerInterval);
+  timerEnd = Date.now() + seconds * 1000;
+  timerInterval = setInterval(updateTimer, 250);
+  updateTimer();
+}
+
+function updateTimer() {
+  const remaining = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+  const el = document.getElementById('timerDisplay');
+  if (el) {
+    el.textContent = formatTime(remaining);
+    el.classList.toggle('warning', remaining <= 30 && remaining > 0);
+  }
+  if (remaining <= 0 && timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m}:${String(sec).padStart(2, '0')}`;
+}
+
+connect();
+</script>
+</body>
+</html>
